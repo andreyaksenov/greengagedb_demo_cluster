@@ -1,0 +1,221 @@
+= Greengage DB demo cluster
+
+This demo cluster serves as a Greengage DB sandbox environment.
+The cluster image is based on Ubuntu 22.04.
+Greengage DB, PXF, and backup and migration utilities are installed from the official Greengage DB APT repository:
+
+* Greengage DB is installed to _/opt/greengagedb/greengage6_ as described in https://greengagedb.org/en/docs-gg/current/install_from_package.html[Install Greengage DB from a package].
+* PXF is installed to _/opt/greengagedb/pxf_ as described in https://greengagedb.org/en/docs-pxf/current/install_from_package.html[Install PXF from a package].
+JDK 17 required by PXF is installed from the Ubuntu repository.
+* The `gpbackup`, `gprestore`, and `ggcheckmigrate` utilities are installed to _/opt/greengagedb/gpbackup_ and linked to the Greengage DB _bin_ directory.
+
+Environment variables for Greengage DB and PXF are set in link:.bashrc[.bashrc], which is mounted to the `gpadmin` home directory on all cluster hosts as _.bashrc_ and _.profile_.
+The link:configs[configs] directory is mounted to the master host as _/home/gpadmin/configs_.
+
+
+[#start_containers]
+== Start containers
+
+. Go to the ___demo_cluster__ directory:
++
+[source,console]
+----
+$ cd en/modules/ROOT/examples/_demo_cluster
+----
+. (Optional) To reinitialize the cluster, remove its containers and volumes:
++
+[source,console]
+----
+$ docker compose down -v --remove-orphans
+----
+. Build images and start cluster instances:
++
+[source,console]
+----
+$ docker compose build
+$ docker compose up
+----
++
+To run the cluster together with the PostgreSQL auxiliary service, see <<run_auxiliary_services>> before running `docker compose up`.
+
+
+[#initialize_cluster]
+== Initialize a cluster
+
+. Connect to the master host:
++
+[source,console]
+----
+$ docker exec -it mdw bash
+$ su - gpadmin
+----
+. Initialize a cluster:
+** Create the data storage areas:
++
+[source,console]
+----
+$ sudo mkdir -p /data1/master
+$ sudo chown gpadmin:gpadmin /data1/master
+$ gpssh -h smdw -e 'sudo -n mkdir -p /data1/master'
+$ gpssh -h smdw -e 'sudo chown gpadmin:gpadmin /data1/master'
+$ gpssh -f configs/hostfile_segment_hosts -e 'sudo mkdir -p /data1/primary'
+$ gpssh -f configs/hostfile_segment_hosts -e 'sudo mkdir -p /data1/mirror'
+$ gpssh -f configs/hostfile_segment_hosts -e 'sudo chown -R gpadmin /data1/*'
+----
+** Initialize Greengage DB:
++
+[source,console]
+----
+$ gpinitsystem -c configs/init_config \
+    -h configs/hostfile_segment_hosts \
+    -s smdw \
+    -n en_US.UTF-8
+----
+. Edit _pg_hba.conf_ to allow local connections for all users and remote connections for `gpadmin`:
++
+[source,console]
+----
+$ cat >> "$MASTER_DATA_DIRECTORY/pg_hba.conf" <<EOF
+local   all    all      trust
+host    all    gpadmin  0.0.0.0/0  trust
+EOF
+----
+. Apply the new configuration:
++
+[source,console]
+----
+$ gpstop -u
+----
+. Run a test script against the cluster, for example:
++
+[source,console]
+----
+$ psql -f examples/select_overview/script.sql
+----
+
+
+[#start_pxf]
+== (Optional) Start PXF
+
+PXF is required only for examples that work with external data, such as the S3, HDFS, Iceberg, or JDBC examples.
+PXF is not active after installation.
+Before using the framework, you must explicitly initialize and start the PXF service.
+The `PXF_HOME`, `PXF_BASE`, and `JAVA_HOME` environment variables are already set on all hosts, so you do not need to edit _$PXF_BASE/conf/pxf-env.sh_.
+Run the following commands on the master host as `gpadmin`:
+
+. Prepare a new base directory specified by the `PXF_BASE` environment variable (_/home/gpadmin/pxf-base_):
++
+[source,console]
+----
+$ pxf cluster prepare
+----
+. Synchronize the server configuration to the Greengage DB cluster hosts:
++
+[source,console]
+----
+$ pxf cluster sync
+----
+. Start the PXF service on all Greengage DB cluster hosts:
++
+[source,console]
+----
+$ pxf cluster start
+----
+. (Optional) Check the PXF status:
++
+[source,console]
+----
+$ pxf cluster status
+----
+
+To use PXF in a database, register the PXF extensions in it.
+The `pxf` extension is required for external tables, and the `pxf_fdw` extension is required for foreign tables.
+To work with both table types, register both extensions:
+
+[source,sql]
+----
+CREATE EXTENSION pxf;
+CREATE EXTENSION pxf_fdw;
+----
+
+Each time you add or change server configurations in _$PXF_BASE/servers_, synchronize them to the cluster hosts by using `pxf cluster sync`.
+
+
+[#stop_cluster]
+== Stop a cluster
+
+. (Optional) If PXF is running, stop the PXF service on all cluster hosts:
++
+[source,console]
+----
+$ pxf cluster stop
+----
+. Stop the cluster:
++
+[source,console]
+----
+$ gpstop -a
+----
+. Stop containers:
++
+[source,console]
+----
+$ docker compose down
+----
++
+If you started the PostgreSQL auxiliary service, pass the same `-f` parameters, or add the `--remove-orphans` option to remove the containers of all services not defined in _compose.yaml_.
+
+
+[#start_existing_cluster]
+== Start an existing cluster
+
+Cluster data is stored in the `greengage6_*` volumes and persists after the containers are stopped.
+To start a previously initialized cluster:
+
+. Start containers:
++
+[source,console]
+----
+$ docker compose up
+----
++
+If you use the PostgreSQL auxiliary service, pass the same `-f` parameters as when you started it for the first time.
+. Connect to the master host:
++
+[source,console]
+----
+$ docker exec -it mdw bash
+$ su - gpadmin
+----
+. Start the cluster:
++
+[source,console]
+----
+$ gpstart -a
+----
+. (Optional) If PXF was started before, start the PXF service on all cluster hosts:
++
+[source,console]
+----
+$ pxf cluster start
+----
+
+
+[#run_auxiliary_services]
+== (Optional) Run auxiliary services
+
+You can start a cluster together with the PostgreSQL server, which runs in the following container:
+
+* `postgres` -- PostgreSQL server.
+
+Run a cluster together with the PostgreSQL server:
+
+[source,console]
+----
+$ docker compose -f compose.yaml \
+    -f services/postgresql/postgres.yaml \
+    up
+----
+
+The server is available at `postgres:5432` from the cluster hosts and at `localhost:5555` from the host machine.
+Connect as the `postgres` user without a password; the default database is `default`.
