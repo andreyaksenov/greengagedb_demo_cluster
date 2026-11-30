@@ -1,0 +1,62 @@
+x-hbase-base: &hbase-base
+  build: ./services/hbase
+  image: demo-hbase:2.6.7
+  volumes:
+    - ./services/hbase/hbase-site.xml:/opt/hbase/conf/hbase-site.xml:ro
+    - ./services/hdfs/core-site.xml:/opt/hbase/conf/core-site.xml:ro
+    - ./services/hdfs/hdfs-site.xml:/opt/hbase/conf/hdfs-site.xml:ro
+
+services:
+  zookeeper:
+    <<: *hbase-base
+    container_name: zookeeper
+    hostname: zookeeper
+    command: ["hbase", "zookeeper", "start"]
+    ports:
+      - "2181:2181"
+    volumes:
+      - hbase_zookeeper_data:/data
+    networks:
+      cluster_network:
+        ipv4_address: 192.168.1.170
+    extra_hosts:
+      - "hbase-master:192.168.1.171"
+      - "zookeeper:192.168.1.170"
+
+  hbase-master:
+    <<: *hbase-base
+    container_name: hbase-master
+    hostname: hbase-master
+    command: ["hbase", "master", "start"]
+    ports:
+      - "16010:16010"
+    depends_on:
+      namenode:
+        condition: service_healthy
+      zookeeper:
+        condition: service_started
+    networks:
+      cluster_network:
+        ipv4_address: 192.168.1.171
+    extra_hosts:
+      - "hbase-regionserver:192.168.1.172"
+      - "zookeeper:192.168.1.170"
+
+  hbase-regionserver:
+    <<: *hbase-base
+    container_name: hbase-regionserver
+    hostname: hbase-regionserver
+    command: ["hbase", "regionserver", "start"]
+    ports:
+      - "16030:16030"
+    depends_on:
+      zookeeper:
+        condition: service_started
+      hbase-master:
+        condition: service_started
+    networks:
+      cluster_network:
+        ipv4_address: 192.168.1.172
+
+volumes:
+  hbase_zookeeper_data:

@@ -1,0 +1,12 @@
+services:
+  mysql:
+    image: mysql:8
+    container_name: mysql
+    hostname: mysql
+    ports:
+      - "3306:3306"
+    networks:
+      cluster_network:
+        ipv4_address: 192.168.1.150
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: yes

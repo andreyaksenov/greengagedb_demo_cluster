@@ -1,0 +1,21 @@
+services:
+  hive-server:
+    image: apache/hive:4.2.1
+    user: root
+    container_name: hive-server
+    hostname: hive-server
+    ports:
+      - "10000:10000"
+      - "10002:10002"
+    environment:
+      SERVICE_NAME: hiveserver2
+      DEFAULT_FS: hdfs://namenode:8020
+      HIVE_WAREHOUSE_PATH: /user/hive/warehouse
+      IS_RESUME: "true"
+      SERVICE_OPTS: "-Dhive.metastore.uris=thrift://hive-metastore:9083"
+    depends_on:
+      hive-metastore:
+        condition: service_started
+    networks:
+      cluster_network:
+        ipv4_address: 192.168.1.141

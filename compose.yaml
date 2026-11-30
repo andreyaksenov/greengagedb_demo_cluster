@@ -18,10 +18,14 @@ services:
     <<: *greengagedb-node
     container_name: cdw
     hostname: cdw
+    extra_hosts:
+      - "scdw:192.168.1.20"
+      - "sdw1:192.168.1.30"
+      - "sdw2:192.168.1.40"
     ports:
       - "5432:5432"
     volumes:
-      - ${EXAMPLES_DIR:-./examples}:/home/gpadmin/examples
+      - ..:/home/gpadmin/examples
       - ./configs:/home/gpadmin/configs
       - ./.bashrc:/home/gpadmin/.bashrc
       - ./.bashrc:/home/gpadmin/.profile
@@ -30,11 +34,17 @@ services:
     networks:
       cluster_network:
         ipv4_address: 192.168.1.10
+        aliases:
+          - cdw.example.com
 
   scdw:
     <<: *greengagedb-node
     container_name: scdw
     hostname: scdw
+    extra_hosts:
+      - "cdw:192.168.1.10"
+      - "sdw1:192.168.1.30"
+      - "sdw2:192.168.1.40"
     volumes:
       - ./.bashrc:/home/gpadmin/.bashrc
       - ./.bashrc:/home/gpadmin/.profile
@@ -48,6 +58,10 @@ services:
     <<: *greengagedb-node
     container_name: sdw1
     hostname: sdw1
+    extra_hosts:
+      - "cdw:192.168.1.10"
+      - "scdw:192.168.1.20"
+      - "sdw2:192.168.1.40"
     volumes:
       - ./.bashrc:/home/gpadmin/.bashrc
       - ./.bashrc:/home/gpadmin/.profile
@@ -61,6 +75,10 @@ services:
     <<: *greengagedb-node
     container_name: sdw2
     hostname: sdw2
+    extra_hosts:
+      - "cdw:192.168.1.10"
+      - "scdw:192.168.1.20"
+      - "sdw1:192.168.1.30"
     volumes:
       - ./.bashrc:/home/gpadmin/.bashrc
       - ./.bashrc:/home/gpadmin/.profile
