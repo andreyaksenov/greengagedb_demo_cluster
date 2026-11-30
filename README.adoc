@@ -10,17 +10,25 @@ JDK 17 required by PXF is installed from the Ubuntu repository.
 * The `gpbackup` and `gprestore` utilities are installed to _/opt/greengagedb/gpbackup_ and linked to the Greengage DB _bin_ directory.
 
 Environment variables for Greengage DB and PXF are set in link:.bashrc[.bashrc], which is mounted to the `gpadmin` home directory on all cluster hosts as _.bashrc_ and _.profile_.
-The link:configs[configs] directory contains configuration files for <<run_auxiliary_services,auxiliary services>> and is mounted at _/home/gpadmin/configs_ on the coordinator host.
+The link:configs[configs] directory is mounted to the coordinator host as _/home/gpadmin/configs_.
+
+The link:examples[examples] directory is mounted to the containers to share files with them, for example, scripts and data files used in documentation examples.
+To use another directory, for example, the _examples_ directory of the Greengage DB documentation repository, set its path in the `EXAMPLES_DIR` environment variable or in the _.env_ file:
+
+[source,console]
+----
+$ echo "EXAMPLES_DIR=/path/to/examples" > .env
+----
 
 
 [#start_containers]
 == Start containers
 
-. Go to the ___demo_cluster__ directory:
+. Go to the repository directory:
 +
 [source,console]
 ----
-$ cd en/modules/ROOT/examples/_demo_cluster
+$ cd greengagedb_demo_cluster
 ----
 . (Optional) To reinitialize the cluster, remove its containers and volumes:
 +
@@ -87,11 +95,11 @@ EOF
 ----
 $ gpstop -u
 ----
-. Run a test script against the cluster, for example:
+. Check that all cluster instances are up:
 +
 [source,console]
 ----
-$ psql -f examples/select_overview/script.sql
+$ psql -c 'SELECT content, role, hostname, status FROM gp_segment_configuration;'
 ----
 
 
@@ -110,7 +118,7 @@ Run the following commands on the coordinator host as `gpadmin`:
 ----
 $ pxf cluster prepare
 ----
-. (Optional) If you run <<run_auxiliary_services,auxiliary services>>, copy the PXF server configurations for them (such as `s3` or `postgres`) from link:configs/pxf/servers[configs/pxf/servers]:
+. (Optional) If you run <<run_auxiliary_services,auxiliary services>>, copy the PXF server configurations for them (`s3`, `hadoop`, `iceberg`, and `iceberg_hive`) from link:configs/pxf/servers[configs/pxf/servers]:
 +
 [source,console]
 ----
@@ -170,7 +178,7 @@ $ gpstop -a
 $ docker compose down
 ----
 +
-If you started auxiliary services, pass the same Compose files with `-f`, or add the `--remove-orphans` option to remove the containers of all services not defined in _compose.yaml_.
+If you started auxiliary services, pass the same `-f` parameters, or add the `--remove-orphans` option to remove the containers of all services not defined in _compose.yaml_.
 
 
 [#start_existing_cluster]
@@ -186,7 +194,7 @@ To start a previously initialized cluster:
 $ docker compose up
 ----
 +
-If you use auxiliary services, pass the same Compose files with `-f` as when you started them for the first time.
+If you use auxiliary services, pass the same `-f` parameters as when you started them for the first time.
 . Connect to the coordinator host:
 +
 [source,console]
@@ -214,18 +222,11 @@ $ pxf cluster start
 [#overview]
 === Overview
 
-You can start a cluster with auxiliary services to reproduce examples that work with external data or to connect to the cluster from a client host.
+You can start a cluster together with auxiliary services to replicate documentation examples that work with external data or connect to the cluster from a client host.
 Each service is defined in the _services/<service>/<service>.compose.yaml_ file.
-To run a service, pass its Compose file and the Compose files for its dependencies using the `-f` option.
-To stop a cluster with auxiliary services, pass the same Compose files with `-f` to `docker compose down`.
-Running the cluster together with all auxiliary services can require significant memory, so start only the services required for your scenario.
-
-.NOTE
-[NOTE]
-====
-HBase Master and Hive Metastore wait for the HDFS NameNode to become healthy.
-The `Container namenode Healthy` message in the `docker compose` output indicates that the NameNode has left safe mode.
-====
+To run a service, provide its `yaml` definition and the definitions of the services it requires using the `-f` parameter.
+To stop a cluster with auxiliary services, pass the same `-f` parameters to `docker compose down`.
+Running the cluster together with all auxiliary services requires about 6 GB of memory available to Docker, so start only the services required for your scenario.
 
 To move a file between containers, for example, from `cdw` to `namenode`, copy it through the host machine:
 
@@ -238,46 +239,6 @@ $ docker cp <file> namenode:/tmp/
 [#services]
 === Services
 
-The following diagram shows how Greengage DB and the auxiliary services are connected:
-
-[source,text]
-----
-╭╌ Clients and engines ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╮
-╎   ┌─────────────┐           ┌───────────────┐   ┌─────────────────┐          ╎
-╎   │ psql-client │           │     trino     │   │   hive-server   │          ╎
-╎   └──────┬──────┘           └───────┬───────┘   └────────────┬────┘          ╎
-╰╌╌╌╌╌╌╌╌╌╌│╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌│╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌│╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
-           ▼                          │                        │
-  ┌─────────────────┐                 │                        │
-  │   Greengage DB  │                 │                        │
-  ├─────────────────┤                 │                        │
-  │       PXF       ├─────────────────┼────────────────┐       │
-  └┬───────┬─────╥──┘                 │                │       │
-   │       │     ╚════════════════════╪════════════════╪═══════╪═════════╗
-   │       │                          │                │       │         ║
-   │       │              ╭╌ Catalogs ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌║╌╌╌╌╌╮
-   │       │              ╎           ▼                ▼       ▼         ║     ╎
-   │       │              ╎   ┌───────────────┐   ┌─────────────────┐    ║     ╎
-   │       │              ╎   │   lakekeeper  │   │  hive-metastore │    ║     ╎
-   │       │              ╎   └───────┬───────┘   └────────┬────────┘    ║     ╎
-   │       │              ╰╌╌╌╌╌╌╌╌╌╌╌│╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌│╌╌╌╌╌╌╌╌╌╌╌╌╌║╌╌╌╌╌╯
-╭╌╌│╌╌╌╌╌╌╌│╌╌╌╌╌╌╌╌╌ Storage and data sources ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌║╌╌╌╌╌╮
-╎  │       ▼                          │                    │             ▼     ╎
-╎  │ ┌───────────┐                    │                    │         ┌───────┐ ╎
-╎  │ │  postgres │                    │                    │         │ hbase │ ╎
-╎  │ ├───────────┤                    │                    │         └───┬───┘ ╎
-╎  │ │   mysql   │                    ▼                    ▼             ▼     ╎
-╎  │ ├───────────┤            ┌───────────────┐   ┌──────────────────────────┐ ╎
-╎  │ │   oracle  │            │       s3      │   │           hdfs           │ ╎
-╎  │ └───────────┘            └───────────────┘   └──────────────────────────┘ ╎
-╎  │                                  ▲                        ▲               ╎
-╎  │                                  │                        │               ╎
-╎  │                                  │                        │               ╎
-╎  └──────────────────────────────────┴────────────────────────┘               ╎
-╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
-----
-
-
 [cols="2,6,2"]
 |===
 |Service |Description |Requires
@@ -285,19 +246,7 @@ The following diagram shows how Greengage DB and the auxiliary services are conn
 |`postgres`
 a|PostgreSQL server, which runs in the following container:
 
-* `postgres` -- PostgreSQL server.
-|-
-
-|`mysql`
-a|MySQL server, which runs in the following container:
-
-* `mysql` -- MySQL server.
-|-
-
-|`oracle`
-a|Oracle Database server (https://github.com/gvenzl/oci-oracle-free[Oracle Database Free]), which runs in the following container:
-
-* `oracle` -- Oracle Database Free server.
+* `postgres` -- PostgreSQL 18 server.
 |-
 
 |`psql-client`
@@ -319,26 +268,6 @@ a|Single-node HDFS cluster, which runs in the following containers:
 * `datanode` -- HDFS DataNode.
 |-
 
-|`hbase`
-a|https://hbase.apache.org[Apache HBase], which runs in the following containers:
-
-* `hbase-regionserver` -- HBase RegionServer that handles data I/O and serves regions.
-* `hbase-master` -- HBase Master that manages cluster topology and region distribution.
-* `zookeeper` -- ZooKeeper server that coordinates cluster state and leadership.
-|`hdfs`
-
-|`hive-metastore`
-a|Hive Metastore (https://hive.apache.org[Apache Hive]), which runs in the following container:
-
-* `hive-metastore` -- metastore server that stores table metadata.
-|`hdfs`
-
-|`hive-server`
-a|https://hive.apache.org[Apache HiveServer2], which runs in the following container:
-
-* `hive-server` -- HiveServer2 with the Beeline client.
-|`hive-metastore`
-
 |`lakekeeper`
 a|Iceberg REST catalog (https://docs.lakekeeper.io[Lakekeeper]), which consists of the following containers:
 
@@ -347,6 +276,12 @@ a|Iceberg REST catalog (https://docs.lakekeeper.io[Lakekeeper]), which consists 
 * `iceberg-rest-migrate` -- one-time job that sets up the catalog database.
 * `iceberg-rest-init` -- one-time job that creates the `warehouse` bucket and the `demo` warehouse.
 |`s3`
+
+|`hive-metastore`
+a|Hive Metastore (https://hive.apache.org[Apache Hive]), which runs in the following container:
+
+* `hive-metastore` -- metastore server that stores table data in HDFS.
+|`hdfs`
 
 |`trino`
 a|SQL engine for Iceberg tables (https://trino.io[Trino]), which runs in the following container:
@@ -374,36 +309,6 @@ $ docker compose -f compose.yaml \
 
 The server is available at `postgres:5432` from the cluster hosts and at `localhost:5555` from the host machine.
 Connect as the `postgres` user without a password; the default database is `default`.
-
-[#external_mysql]
-==== External MySQL database
-
-Run a cluster together with the MySQL server:
-
-[source,console]
-----
-$ docker compose -f compose.yaml \
-    -f services/mysql/mysql.compose.yaml \
-    up
-----
-
-The server is available at `mysql:3306` from the cluster hosts.
-Connect as the `root` user without a password.
-
-[#external_oracle]
-==== External Oracle database
-
-Run a cluster together with the Oracle Database server:
-
-[source,console]
-----
-$ docker compose -f compose.yaml \
-    -f services/oracle/oracle.compose.yaml \
-    up
-----
-
-The server is available at `oracle:1521` from the cluster hosts.
-The password of the `SYS` and `SYSTEM` users is `password`.
 
 [#client_host]
 ==== Client host
@@ -541,7 +446,7 @@ $ docker compose -f compose.yaml \
 ----
 
 * The metastore is available at `thrift://hive-metastore:9083` from the cluster hosts.
-* The default warehouse directory is _/user/hive/warehouse_ in HDFS.
+* The metastore stores table data in HDFS, in the _/user/hive/warehouse_ directory.
 * The `iceberg_hive` PXF server provides access to the tables.
 
 To create and query the tables, connect to Trino using the `iceberg_hive` catalog:
@@ -550,52 +455,3 @@ To create and query the tables, connect to Trino using the `iceberg_hive` catalo
 ----
 $ docker exec -it trino trino --catalog iceberg_hive
 ----
-
-[#hbase_hdfs]
-==== HBase tables in HDFS
-
-Run a cluster together with HBase using HDFS as the underlying storage:
-
-[source,console]
-----
-$ docker compose -f compose.yaml \
-    -f services/hdfs/hdfs.compose.yaml \
-    -f services/hbase/hbase.compose.yaml \
-    up
-----
-
-To create and query the tables, launch the HBase shell in the `hbase-master` container:
-
-[source,console]
-----
-$ docker exec -it hbase-master hbase shell
-----
-
-* The HBase Master web UI is available at http://localhost:16010.
-* The HBase RegionServer web UI is available at http://localhost:16030.
-* The `hadoop` PXF server provides access to HBase.
-
-[#hive_hdfs]
-==== Hive tables in HDFS with a Hive Metastore catalog
-
-Run a cluster together with HDFS, Hive Metastore, and HiveServer2:
-
-[source,console]
-----
-$ docker compose -f compose.yaml \
-    -f services/hdfs/hdfs.compose.yaml \
-    -f services/hive-metastore/hive-metastore.compose.yaml \
-    -f services/hive-server/hive-server.compose.yaml \
-    up
-----
-
-To create and query the tables, launch Beeline in the `hive-server` container:
-
-[source,console]
-----
-$ docker exec -it hive-server beeline -u jdbc:hive2://localhost:10000
-----
-
-* HiveServer2 accepts JDBC connections from the cluster hosts at `jdbc:hive2://hive-server:10000`.
-* The HiveServer2 web UI is available at http://localhost:10002.
-* The `hadoop` PXF server provides access to Hive.

@@ -1,6 +1,3 @@
-export LANG=en_US.UTF-8
-export LC_ALL=en_US.UTF-8
-
 source /opt/greengagedb/greengage7/greengage_path.sh
 export COORDINATOR_DATA_DIRECTORY=/data1/coordinator/gpseg-1
 export PGPORT=5432

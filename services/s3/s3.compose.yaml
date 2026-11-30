@@ -17,7 +17,7 @@ services:
       timeout: 10s
       retries: 10
     volumes:
-      - ..:/examples:ro
+      - ${EXAMPLES_DIR:-./examples}:/examples:ro
       - minio_data:/data
     networks:
       cluster_network:

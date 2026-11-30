@@ -1,8 +1,8 @@
 FROM ubuntu:22.04
 
-ARG GREENGAGE_VERSION=7.6.0
-ARG PXF_VERSION=6.18.0
-ARG GPBACKUP_VERSION=1.32.1
+ARG GREENGAGE_VERSION=7.5.1
+ARG PXF_VERSION=6.17.5
+ARG GPBACKUP_VERSION=1.31.2
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ENV DEBIAN_FRONTEND=noninteractive
@@ -27,7 +27,7 @@ RUN mkdir -p /etc/apt/keyrings \
         greengage7=${GREENGAGE_VERSION} \
         pxf-server=${PXF_VERSION} \
         pxf-cli=${PXF_VERSION} \
-        greengage7-pxf-fdw=${PXF_VERSION} \
+        pxf-fdw7=${PXF_VERSION} \
         gpbackup=${GPBACKUP_VERSION} \
     && rm -rf /var/lib/apt/lists/*
 
