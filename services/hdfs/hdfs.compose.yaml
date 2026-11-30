@@ -1,5 +1,5 @@
 x-hdfs-node: &hdfs-node
-  image: apache/hadoop:3.4.3
+  image: apache/hadoop:3.5.0
   platform: linux/amd64
   user: root
 
@@ -21,7 +21,7 @@ services:
     volumes:
       - ./services/hdfs/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
       - ./services/hdfs/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
-      - ${EXAMPLES_DIR:-./examples}:/examples:ro
+      - ..:/examples:ro
       - hdfs_namenode_data:/data
     networks:
       cluster_network:
