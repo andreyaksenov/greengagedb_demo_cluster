@@ -238,7 +238,122 @@ $ docker cp <file> namenode:/tmp/
 [#services]
 === Services
 
-The following diagram shows how Greengage DB and the auxiliary services are connected:
+==== Cluster access and authentication
+
+[cols="2,6,2"]
+|===
+|Service |Description |Requires
+
+|`psql-client`
+a|Client host with `psql`, which runs in the following container:
+
+* `psql-client` (host name `alice`) -- host used to connect to the cluster as `alice`.
+|-
+
+|`pgbouncer`
+a|PgBouncer host with the dependencies required to build PgBouncer with LDAP and TLS support:
+
+* `pgbouncer` -- host used to install, configure, and run PgBouncer.
+|-
+
+|`freeipa`
+a|FreeIPA directory server, which runs in the following container:
+
+* `ipa` (FQDN `ipa.example.com`) -- directory server configured with the `EXAMPLE.COM` realm.
+|-
+|===
+
+==== External databases
+
+[cols="2,6,2"]
+|===
+|Service |Description |Requires
+
+|`postgres`
+a|PostgreSQL server, which runs in the following container:
+
+* `postgres` -- PostgreSQL server.
+|-
+
+|`mysql`
+a|MySQL server, which runs in the following container:
+
+* `mysql` -- MySQL server.
+|-
+
+|`oracle`
+a|Oracle Database server (https://github.com/gvenzl/oci-oracle-free[Oracle Database Free]), which runs in the following container:
+
+* `oracle` -- Oracle Database Free server.
+|-
+|===
+
+==== File storage
+
+[cols="2,6,2"]
+|===
+|Service |Description |Requires
+
+|`s3`
+a|S3-compatible object storage (https://silo.pigsty.io[Silo], a fork of MinIO), which runs in the following container:
+
+* `minio` -- S3 API and web console.
+|-
+
+|`hdfs`
+a|Single-node HDFS cluster, which runs in the following containers:
+
+* `namenode` -- HDFS NameNode and web UI.
+* `datanode` -- HDFS DataNode.
+|-
+|===
+
+[#table_system_services]
+==== Table systems and catalogs
+
+[cols="2,6,2"]
+|===
+|Service |Description |Requires
+
+|`hbase`
+a|https://hbase.apache.org[Apache HBase], which runs in the following containers:
+
+* `hbase-regionserver` -- HBase RegionServer that handles data I/O and serves regions.
+* `hbase-master` -- HBase Master that manages cluster topology and region distribution.
+* `zookeeper` -- ZooKeeper server that coordinates cluster state and leadership.
+|`hdfs`
+
+|`lakekeeper`
+a|Iceberg REST catalog (https://docs.lakekeeper.io[Lakekeeper]), which consists of the following containers:
+
+* `iceberg-rest` -- REST catalog server and web UI.
+* `iceberg-rest-db` -- PostgreSQL database that stores the catalog.
+* `iceberg-rest-migrate` -- one-time job that sets up the catalog database.
+* `iceberg-rest-init` -- one-time job that creates the `warehouse` bucket and the `demo` warehouse.
+|`s3`
+
+|`hive-metastore`
+a|Hive Metastore (https://hive.apache.org[Apache Hive]), which runs in the following container:
+
+* `hive-metastore` -- metastore server that stores table metadata.
+|`hdfs`
+
+|`hive-server`
+a|https://hive.apache.org[Apache HiveServer2], which runs in the following container:
+
+* `hive-server` -- HiveServer2 with the Beeline client.
+|`hive-metastore`
+
+|`trino`
+a|SQL engine for Iceberg tables (https://trino.io[Trino]), which runs in the following container:
+
+* `trino` -- Trino server and CLI with the `iceberg_rest` and `iceberg_hive` catalogs.
+|`lakekeeper` or `hive-metastore`
+|===
+
+==== Service connections
+
+The following diagram shows the `psql` client connection to Greengage DB and the connections among PXF, external data sources, catalogs, and query engines.
 
 [source,text]
 ----
@@ -277,88 +392,70 @@ The following diagram shows how Greengage DB and the auxiliary services are conn
 ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
 ----
 
-
-[cols="2,6,2"]
-|===
-|Service |Description |Requires
-
-|`postgres`
-a|PostgreSQL server, which runs in the following container:
-
-* `postgres` -- PostgreSQL server.
-|-
-
-|`mysql`
-a|MySQL server, which runs in the following container:
-
-* `mysql` -- MySQL server.
-|-
-
-|`oracle`
-a|Oracle Database server (https://github.com/gvenzl/oci-oracle-free[Oracle Database Free]), which runs in the following container:
-
-* `oracle` -- Oracle Database Free server.
-|-
-
-|`psql-client`
-a|Client host with `psql`, which runs in the following container:
-
-* `psql-client` (host name `alice`) -- host used to connect to the cluster as `alice`.
-|-
-
-|`s3`
-a|S3-compatible object storage (https://silo.pigsty.io[Silo], a fork of MinIO), which runs in the following container:
-
-* `minio` -- S3 API and web console.
-|-
-
-|`hdfs`
-a|Single-node HDFS cluster, which runs in the following containers:
-
-* `namenode` -- HDFS NameNode and web UI.
-* `datanode` -- HDFS DataNode.
-|-
-
-|`hbase`
-a|https://hbase.apache.org[Apache HBase], which runs in the following containers:
-
-* `hbase-regionserver` -- HBase RegionServer that handles data I/O and serves regions.
-* `hbase-master` -- HBase Master that manages cluster topology and region distribution.
-* `zookeeper` -- ZooKeeper server that coordinates cluster state and leadership.
-|`hdfs`
-
-|`hive-metastore`
-a|Hive Metastore (https://hive.apache.org[Apache Hive]), which runs in the following container:
-
-* `hive-metastore` -- metastore server that stores table metadata.
-|`hdfs`
-
-|`hive-server`
-a|https://hive.apache.org[Apache HiveServer2], which runs in the following container:
-
-* `hive-server` -- HiveServer2 with the Beeline client.
-|`hive-metastore`
-
-|`lakekeeper`
-a|Iceberg REST catalog (https://docs.lakekeeper.io[Lakekeeper]), which consists of the following containers:
-
-* `iceberg-rest` -- REST catalog server and web UI.
-* `iceberg-rest-db` -- PostgreSQL database that stores the catalog.
-* `iceberg-rest-migrate` -- one-time job that sets up the catalog database.
-* `iceberg-rest-init` -- one-time job that creates the `warehouse` bucket and the `demo` warehouse.
-|`s3`
-
-|`trino`
-a|SQL engine for Iceberg tables (https://trino.io[Trino]), which runs in the following container:
-
-* `trino` -- Trino server and CLI with the `iceberg_rest` and `iceberg_hive` catalogs.
-|`lakekeeper` or `hive-metastore`
-|===
-
 [#scenarios]
 === Scenarios
 
-To access external data using PXF, copy the PXF server configurations as described in <<start_pxf>>.
+* *Cluster access and authentication* — <<client_host>>, <<pgbouncer_ldap>>
+* *External databases* — <<external_postgresql,PostgreSQL>>, <<external_mysql,MySQL>>, <<external_oracle,Oracle>>
+* *File storage* — <<files_in_s3>>, <<files_in_hdfs>>
+* *Table systems and catalogs* — <<hbase_hdfs,HBase on HDFS>>, <<hive_hdfs,Hive on HDFS>>, <<iceberg_rest,Iceberg on S3>>, <<iceberg_hive,Iceberg on HDFS>>
+
+For scenarios that use PXF to access external data, copy the server configurations as described in <<start_pxf>>.
+
+For the table scenarios, see <<table_system_services>> for Compose dependencies.
+
+[#client_host]
+==== Client host
+
+Run a cluster together with the client host, which is used to connect to the cluster as `alice`:
+
+[source,console]
+----
+$ docker compose -f compose.yaml \
+    -f services/psql-client/psql-client.compose.yaml \
+    up
+----
+
+To connect to the client host, run:
+
+[source,console]
+----
+$ docker exec -it psql-client bash
+----
+
+[#pgbouncer_ldap]
+==== PgBouncer and LDAP authentication
+
+Start the demo cluster with the PgBouncer host, the FreeIPA directory server, and the client host:
+
+[source,console]
+----
+$ docker compose -f compose.yaml \
+    -f services/pgbouncer/pgbouncer.compose.yaml \
+    -f services/freeipa/freeipa.compose.yaml \
+    -f services/psql-client/psql-client.compose.yaml \
+    up
+----
+
+The `pgbouncer` host includes all packages required to build PgBouncer with LDAP and TLS support.
+To connect to this host, run:
+
+[source,console]
+----
+$ docker exec -it pgbouncer bash
+----
+
+FreeIPA is configured with the `EXAMPLE.COM` realm.
+The `admin` password is `12345678`.
+The initial FreeIPA startup takes about 10 minutes.
+It completes when the `FreeIPA server configured.` message appears.
+Subsequent starts use the persisted FreeIPA data and usually take less than a minute.
+To connect to the FreeIPA host, run:
+
+[source,console]
+----
+$ docker exec -it ipa bash
+----
 
 [#external_postgresql]
 ==== External PostgreSQL database
@@ -404,25 +501,6 @@ $ docker compose -f compose.yaml \
 
 The server is available at `oracle:1521` from the cluster hosts.
 The password of the `SYS` and `SYSTEM` users is `password`.
-
-[#client_host]
-==== Client host
-
-Run a cluster together with the client host, which is used to connect to the cluster as `alice`:
-
-[source,console]
-----
-$ docker compose -f compose.yaml \
-    -f services/psql-client/psql-client.compose.yaml \
-    up
-----
-
-To connect to the client host, run:
-
-[source,console]
-----
-$ docker exec -it psql-client bash
-----
 
 [#files_in_s3]
 ==== Files in S3
@@ -499,6 +577,55 @@ $ hdfs dfs -mkdir -p <hdfs_dir>
 $ hdfs dfs -put /examples/<example_dir>/<file> <hdfs_dir>/
 ----
 
+[#hbase_hdfs]
+==== HBase tables in HDFS
+
+Run a cluster together with HBase using HDFS as the underlying storage:
+
+[source,console]
+----
+$ docker compose -f compose.yaml \
+    -f services/hdfs/hdfs.compose.yaml \
+    -f services/hbase/hbase.compose.yaml \
+    up
+----
+
+To create and query the tables, launch the HBase shell in the `hbase-master` container:
+
+[source,console]
+----
+$ docker exec -it hbase-master hbase shell
+----
+
+* The HBase Master web UI is available at http://localhost:16010.
+* The HBase RegionServer web UI is available at http://localhost:16030.
+* The `hadoop` PXF server provides access to HBase.
+
+[#hive_hdfs]
+==== Hive tables in HDFS with a Hive Metastore catalog
+
+Run a cluster together with HDFS, Hive Metastore, and HiveServer2:
+
+[source,console]
+----
+$ docker compose -f compose.yaml \
+    -f services/hdfs/hdfs.compose.yaml \
+    -f services/hive-metastore/hive-metastore.compose.yaml \
+    -f services/hive-server/hive-server.compose.yaml \
+    up
+----
+
+To create and query the tables, launch Beeline in the `hive-server` container:
+
+[source,console]
+----
+$ docker exec -it hive-server beeline -u jdbc:hive2://localhost:10000
+----
+
+* HiveServer2 accepts JDBC connections from the cluster hosts at `jdbc:hive2://hive-server:10000`.
+* The HiveServer2 web UI is available at http://localhost:10002.
+* The `hadoop` PXF server provides access to Hive.
+
 [#iceberg_rest]
 ==== Iceberg tables in S3 with a REST catalog
 
@@ -550,52 +677,3 @@ To create and query the tables, connect to Trino using the `iceberg_hive` catalo
 ----
 $ docker exec -it trino trino --catalog iceberg_hive
 ----
-
-[#hbase_hdfs]
-==== HBase tables in HDFS
-
-Run a cluster together with HBase using HDFS as the underlying storage:
-
-[source,console]
-----
-$ docker compose -f compose.yaml \
-    -f services/hdfs/hdfs.compose.yaml \
-    -f services/hbase/hbase.compose.yaml \
-    up
-----
-
-To create and query the tables, launch the HBase shell in the `hbase-master` container:
-
-[source,console]
-----
-$ docker exec -it hbase-master hbase shell
-----
-
-* The HBase Master web UI is available at http://localhost:16010.
-* The HBase RegionServer web UI is available at http://localhost:16030.
-* The `hadoop` PXF server provides access to HBase.
-
-[#hive_hdfs]
-==== Hive tables in HDFS with a Hive Metastore catalog
-
-Run a cluster together with HDFS, Hive Metastore, and HiveServer2:
-
-[source,console]
-----
-$ docker compose -f compose.yaml \
-    -f services/hdfs/hdfs.compose.yaml \
-    -f services/hive-metastore/hive-metastore.compose.yaml \
-    -f services/hive-server/hive-server.compose.yaml \
-    up
-----
-
-To create and query the tables, launch Beeline in the `hive-server` container:
-
-[source,console]
-----
-$ docker exec -it hive-server beeline -u jdbc:hive2://localhost:10000
-----
-
-* HiveServer2 accepts JDBC connections from the cluster hosts at `jdbc:hive2://hive-server:10000`.
-* The HiveServer2 web UI is available at http://localhost:10002.
-* The `hadoop` PXF server provides access to Hive.

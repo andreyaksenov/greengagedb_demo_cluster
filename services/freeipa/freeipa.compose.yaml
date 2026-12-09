@@ -1,0 +1,30 @@
+services:
+  ipa:
+    image: quay.io/freeipa/freeipa-server:rocky-9
+    platform: linux/amd64
+    container_name: ipa
+    cgroup: host
+    hostname: ipa.example.com
+    read_only: true
+    tty: true
+    command:
+      - ipa-server-install
+      - --unattended
+      - --domain=example.com
+      - --realm=EXAMPLE.COM
+      - --ds-password=87654321
+      - --admin-password=12345678
+      - --no-ntp
+      - --skip-mem-check
+      - --ip-address=192.168.1.6
+    extra_hosts:
+      - "ipa.example.com:192.168.1.6"
+    volumes:
+      - ipa_data:/data
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    networks:
+      cluster_network:
+        ipv4_address: 192.168.1.6
+
+volumes:
+  ipa_data:
