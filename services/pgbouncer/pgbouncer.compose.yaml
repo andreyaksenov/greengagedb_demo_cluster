@@ -1,0 +1,15 @@
+services:
+  pgbouncer:
+    build:
+      context: ./services/pgbouncer
+      dockerfile: Dockerfile
+    container_name: pgbouncer
+    hostname: pgbouncer
+    domainname: example.com
+    ports:
+      - "6432:6432"
+    networks:
+      cluster_network:
+        ipv4_address: 192.168.1.5
+        aliases:
+          - pgbouncer.example.com
