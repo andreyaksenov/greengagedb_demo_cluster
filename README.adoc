@@ -323,6 +323,26 @@ a|https://hbase.apache.org[Apache HBase], which runs in the following containers
 * `zookeeper` -- ZooKeeper server that coordinates cluster state and leadership.
 |`hdfs`
 
+|`hbase`
+a|https://hbase.apache.org[Apache HBase], which runs in the following containers:
+
+* `hbase-regionserver` -- HBase RegionServer that handles data I/O and serves regions.
+* `hbase-master` -- HBase Master that manages cluster topology and region distribution.
+* `zookeeper` -- ZooKeeper server that coordinates cluster state and leadership.
+|`hdfs`
+
+|`hive-metastore`
+a|Hive Metastore (https://hive.apache.org[Apache Hive]), which runs in the following container:
+
+* `hive-metastore` -- metastore server that stores table metadata.
+|`hdfs`
+
+|`hive-server`
+a|https://hive.apache.org[Apache HiveServer2], which runs in the following container:
+
+* `hive-server` -- HiveServer2 with the Beeline client.
+|`hive-metastore`
+
 |`lakekeeper`
 a|Iceberg REST catalog (https://docs.lakekeeper.io[Lakekeeper]), which consists of the following containers:
 
@@ -677,3 +697,52 @@ To create and query the tables, connect to Trino using the `iceberg_hive` catalo
 ----
 $ docker exec -it trino trino --catalog iceberg_hive
 ----
+
+[#hbase_hdfs]
+==== HBase tables in HDFS
+
+Run a cluster together with HBase using HDFS as the underlying storage:
+
+[source,console]
+----
+$ docker compose -f compose.yaml \
+    -f services/hdfs/hdfs.compose.yaml \
+    -f services/hbase/hbase.compose.yaml \
+    up
+----
+
+To create and query the tables, launch the HBase shell in the `hbase-master` container:
+
+[source,console]
+----
+$ docker exec -it hbase-master hbase shell
+----
+
+* The HBase Master web UI is available at http://localhost:16010.
+* The HBase RegionServer web UI is available at http://localhost:16030.
+* The `hadoop` PXF server provides access to HBase.
+
+[#hive_hdfs]
+==== Hive tables in HDFS with a Hive Metastore catalog
+
+Run a cluster together with HDFS, Hive Metastore, and HiveServer2:
+
+[source,console]
+----
+$ docker compose -f compose.yaml \
+    -f services/hdfs/hdfs.compose.yaml \
+    -f services/hive-metastore/hive-metastore.compose.yaml \
+    -f services/hive-server/hive-server.compose.yaml \
+    up
+----
+
+To create and query the tables, launch Beeline in the `hive-server` container:
+
+[source,console]
+----
+$ docker exec -it hive-server beeline -u jdbc:hive2://localhost:10000
+----
+
+* HiveServer2 accepts JDBC connections from the cluster hosts at `jdbc:hive2://hive-server:10000`.
+* The HiveServer2 web UI is available at http://localhost:10002.
+* The `hadoop` PXF server provides access to Hive.
